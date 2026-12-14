@@ -2,7 +2,11 @@ const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
 const { v4: uuidv4 } = require('uuid');
-const { Chess } = require('chess.js');
+let Chess;
+(async () => {
+  const mod = await import('chess.js');
+  Chess = mod.Chess;
+})();
 const path = require('path');
 
 const app = express();
