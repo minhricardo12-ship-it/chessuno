@@ -16,7 +16,6 @@
     .screen { display: none; padding: 10px; }
     .screen.active { display: block; }
 
-    /* LOGIN / LOBBY */
     .auth-card {
       background: #2a2a40;
       padding: 30px;
@@ -58,7 +57,6 @@
     .msg.err { color: #ff7675; }
     .msg.ok { color: #55efc4; }
 
-    /* GAME */
     #topBar {
       background: #2a2a40;
       padding: 10px 16px;
@@ -81,16 +79,8 @@
       #main { grid-template-columns: 1fr; }
     }
 
-    /* CHESS */
-    #chessArea {
-      background: #2a2a40;
-      padding: 16px;
-      border-radius: 12px;
-    }
-    #boardWrap {
-      display: flex;
-      justify-content: center;
-    }
+    #chessArea { background: #2a2a40; padding: 16px; border-radius: 12px; }
+    #boardWrap { display: flex; justify-content: center; }
     #board {
       display: grid;
       grid-template-columns: repeat(8, minmax(0, 60px));
@@ -138,7 +128,6 @@
       font-size: 14px;
     }
 
-    /* UNO */
     #unoArea {
       background: #2a2a40;
       padding: 16px;
@@ -166,7 +155,6 @@
       position: relative;
       flex-shrink: 0;
     }
-    .card-uno.small { width: 44px; height: 66px; font-size: 16px; }
     .card-uno:hover:not(.disabled) { transform: translateY(-8px) scale(1.05); }
     .card-uno.red    { background: linear-gradient(135deg, #e74c3c, #c0392b); }
     .card-uno.yellow { background: linear-gradient(135deg, #f1c40f, #f39c12); color: #000; text-shadow: none; }
@@ -200,21 +188,6 @@
       line-height: 1.6;
     }
 
-    .badge {
-      display: inline-block;
-      padding: 2px 10px;
-      border-radius: 12px;
-      font-size: 12px;
-      font-weight: 700;
-      background: #6c5ce7;
-      color: #fff;
-    }
-    .badge.red { background: #e74c3c; }
-    .badge.yellow { background: #f1c40f; color: #000; }
-    .badge.green { background: #27ae60; }
-    .badge.blue { background: #3498db; }
-
-    /* Modal promotion */
     #promoModal {
       position: fixed; inset: 0;
       background: rgba(0,0,0,.7);
@@ -242,7 +215,6 @@
     }
     #promoModal button:hover { background: #fff; }
 
-    /* Game over overlay */
     #gameOverModal {
       position: fixed; inset: 0;
       background: rgba(0,0,0,.85);
@@ -260,7 +232,6 @@
     }
     #gameOverModal h2 { font-size: 32px; margin-bottom: 12px; }
 
-    /* skip banner */
     #skipBanner {
       display: none;
       background: #ff7675;
@@ -276,12 +247,12 @@
 </head>
 <body>
 
-<!-- START SCREEN (thay cho Login + Lobby) -->
+<!-- START SCREEN -->
 <div id="startScreen" class="screen active">
   <div class="auth-card">
     <h1>♟️ Cờ Vua Uno 🎴</h1>
     <p style="text-align:center; font-size:13px; opacity:.7;">
-      Nhập tên của bạn để bắt đầu chơi cùng bạn bè!
+      Nhập tên của bạn để chơi cùng bạn bè!
     </p>
     <input id="username" placeholder="Nhập tên của bạn (VD: Minh)" autocomplete="off" maxlength="20" />
     <button class="btn" id="btnGoLobby">Tiếp tục ➡️</button>
@@ -301,6 +272,8 @@
     <p id="lobbyMsg" class="msg"></p>
   </div>
 </div>
+
+<!-- GAME -->
 <div id="gameScreen" class="screen">
   <div id="topBar">
     <span>🏠 Phòng: <b id="roomLabel"></b></span>
@@ -313,7 +286,6 @@
   <div id="skipBanner">⚠️ Bạn bị cấm đánh cờ trong lượt này (do đối thủ dùng lá Skip)</div>
 
   <div id="main">
-    <!-- Chess -->
     <div id="chessArea">
       <div id="boardWrap"><div id="board"></div></div>
       <div id="chessInfo">
@@ -325,7 +297,6 @@
       </div>
     </div>
 
-    <!-- Uno -->
     <div id="unoArea">
       <div>
         <div style="font-size:12px; opacity:.7; margin-bottom:6px;">
@@ -355,7 +326,6 @@
   <div id="log"></div>
 </div>
 
-<!-- Promotion Modal -->
 <div id="promoModal">
   <div class="modal">
     <button data-p="q">♛</button>
@@ -365,7 +335,6 @@
   </div>
 </div>
 
-<!-- Game Over -->
 <div id="gameOverModal">
   <div class="modal">
     <h2 id="gameOverTitle">🏆</h2>
@@ -376,20 +345,17 @@
 
 <script src="/socket.io/socket.io.js"></script>
 <script>
-// ==================== GLOBAL STATE ====================
 let me = null;
 let roomId = null;
 let state = null;
 let socket = null;
 let selectedSquare = null;
-let lastMove = null;   // { from, to }
-let pendingPromotion = null;   // { from, to }
-let chessPreview = null;       // instance để check valid moves cục bộ
-let oppHandCount = 0;
+let lastMove = null;
+let pendingPromotion = null;
+let ChessLib = null;
 
 const $ = id => document.getElementById(id);
 
-// ==================== START / LOBBY ====================
 function showScreen(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   $(id).classList.add('active');
@@ -408,8 +374,8 @@ $('btnGoLobby').onclick = () => {
   showScreen('lobbyScreen');
 };
 
-// ==================== SOCKET ====================
 function connectSocket() {
+  if (socket) return;
   socket = io();
 
   socket.on('roomCreated', ({ roomId: rid }) => {
@@ -451,20 +417,17 @@ function connectSocket() {
 
   socket.on('error', msg => {
     addLog('❌ ' + msg);
-    // Hiển thị toast nhẹ
     alert(msg);
   });
 }
 
 $('btnCreate').onclick = () => socket.emit('createRoom', { username: me });
-
 $('btnJoin').onclick = () => {
   const rid = $('roomCode').value.trim().toUpperCase();
   if (rid.length !== 6) return alert('Mã phòng phải 6 ký tự');
   socket.emit('joinRoom', { username: me, roomId: rid });
 };
 
-// ==================== HELPERS ====================
 function addLog(msg) {
   const el = $('log');
   el.innerHTML = `> ${msg}<br>` + el.innerHTML;
@@ -492,34 +455,26 @@ function pieceSymbol(p) {
   return p.color === 'white' ? white[p.type] : black[p.type];
 }
 
-// ==================== CHESS LOGIC (client preview) ====================
-// Dùng chess.js từ CDN để validate nước đi cục bộ (preview)
-// Ta sẽ nạp động chess.js
-let ChessLib = null;
-
 async function loadChessLib() {
   if (ChessLib) return ChessLib;
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const script = document.createElement('script');
     script.src = 'https://cdn.jsdelivr.net/npm/chess.js@1.0.0-beta.6/dist/chess.min.js';
     script.onload = () => {
-      // chess.js expose global là Chess (hoặc window.Chess)
       ChessLib = window.Chess;
       resolve(ChessLib);
     };
+    script.onerror = reject;
     document.head.appendChild(script);
   });
 }
 
 function effectiveChessTurn() {
-  // Trả về 'white'|'black' của bên được đi cờ dựa vào state.chess.fen
   if (!state) return null;
-  const fen = state.chess.fen;
-  return fen.split(' ')[1] === 'w' ? 'white' : 'black';
+  return state.chess.fen.split(' ')[1] === 'w' ? 'white' : 'black';
 }
 
 function boardFromFen(fen) {
-  // Trả về mảng 8x8 (row 0 = rank 8)
   const ranks = fen.split(' ')[0].split('/');
   const board = [];
   for (let r = 0; r < 8; r++) {
@@ -537,57 +492,42 @@ function boardFromFen(fen) {
   return board;
 }
 
-function squareName(r, c) {
-  return 'abcdefgh'[c] + (8 - r);
-}
+function squareName(r, c) { return 'abcdefgh'[c] + (8 - r); }
 
-// ==================== RENDER ====================
 function render() {
   if (!state) return;
 
-  // Top bar
   const opp = oppPlayer();
   $('oppLabel').textContent = opp ? opp.username : '...';
   $('turnLabel').textContent = state.turn + (isMyTurn() ? ' 👈 (BẠN)' : '');
   $('phaseLabel').textContent = state.phase === 'uno' ? 'UNO' : state.phase === 'chess' ? 'CỜ VUA' : 'KẾT THÚC';
 
-  // Skip banner
   $('skipBanner').classList.toggle('active',
     isMyTurn() && state.phase === 'chess' && state.chess.skipThisChessPhase);
 
-  // Chess info
   const movesLeft = state.chess.movesAllowed - state.chess.moveCount;
   $('movesLeft').textContent = movesLeft;
-  const canMove = isMyTurn() && state.phase === 'chess' && movesLeft > 0 && !state.chess.gameOver
-                  && !state.chess.skipThisChessPhase;
+
   $('btnEndChess').disabled = !(isMyTurn() && state.phase === 'chess' && !state.chess.gameOver);
 
-  // Check indicator
   const fen = state.chess.fen;
   const board = boardFromFen(fen);
-  const isWhiteCheck = fen.split(' ')[1] === 'w';
-  const currentSide = isWhiteCheck ? 'white' : 'black';
+  const currentSide = fen.split(' ')[1] === 'w' ? 'white' : 'black';
   let checkInfo = '';
-  if (state.phase === 'chess' && !state.chess.gameOver) {
-    // Kiểm tra xem vua của currentSide có đang bị chiếu không
-    if (ChessLib) {
-      try {
-        const c = new ChessLib(fen);
-        if (c.inCheck()) checkInfo = `⚠️ ${currentSide === 'white' ? 'Trắng' : 'Đen'} đang bị chiếu!`;
-      } catch (e) {}
-    }
+  if (state.phase === 'chess' && !state.chess.gameOver && ChessLib) {
+    try {
+      const c = new ChessLib(fen);
+      if (c.inCheck()) checkInfo = `⚠️ ${currentSide === 'white' ? 'Trắng' : 'Đen'} đang bị chiếu!`;
+    } catch (e) {}
   }
   $('checkInfo').textContent = checkInfo;
 
-  // UNO buttons
   const canUno = isMyTurn() && state.phase === 'uno';
   $('btnDraw').disabled = !canUno;
   $('btnPassUno').disabled = !canUno;
 
-  // Hand
   renderHand(canUno);
 
-  // Discard pile
   const topCard = state.discard[state.discard.length - 1];
   const pileEl = $('discardPile');
   pileEl.textContent = topCard ? cardLabel(topCard) : '?';
@@ -595,10 +535,8 @@ function render() {
 
   $('deckCount').textContent = state.deck.length;
 
-  // Board
-  renderBoard(board, canMove);
+  renderBoard(board, movesLeft > 0 && isMyTurn() && state.phase === 'chess' && !state.chess.gameOver && !state.chess.skipThisChessPhase);
 
-  // Check game over
   if (state.chess.gameOver) {
     $('gameOverTitle').textContent = state.chess.gameOver.result === 'draw'
       ? '🤝 HOÀ'
@@ -619,10 +557,8 @@ function renderHand(canAct) {
     d.className = `card-uno ${card.color}`;
     if (!canAct) d.classList.add('disabled');
     d.textContent = cardLabel(card);
-    d.title = `${card.color} ${card.value}`;
     d.onclick = () => {
       if (!canAct) return;
-      // Kiểm tra client-side trước (cho UX)
       const top = state.discard[state.discard.length - 1];
       const ok = card.color === 'black' || card.color === top.color || card.value === top.value;
       if (!ok) {
@@ -646,21 +582,19 @@ function renderBoard(board, canMove) {
       const piece = board[r][c];
       if (piece) cell.textContent = pieceSymbol(piece);
 
-      if (selectedSquare && selectedSquare.r === r && selectedSquare.c === c) {
-        cell.classList.add('sel');
-      }
+      if (selectedSquare && selectedSquare.r === r && selectedSquare.c === c) cell.classList.add('sel');
+
       if (lastMove) {
         const name = squareName(r, c);
         if (name === lastMove.from || name === lastMove.to) cell.classList.add('lastmove');
       }
 
-      // Highlight valid moves nếu có selectedSquare
       if (canMove && selectedSquare && ChessLib) {
-        const c = new ChessLib(state.chess.fen);
+        const c2 = new ChessLib(state.chess.fen);
         const from = squareName(selectedSquare.r, selectedSquare.c);
         const to = squareName(r, c);
         try {
-          const moves = c.moves({ verbose: true, square: from });
+          const moves = c2.moves({ verbose: true, square: from });
           if (moves.some(m => m.to === to)) {
             cell.classList.add('valid');
             if (board[r][c]) cell.classList.add('capture');
@@ -668,13 +602,11 @@ function renderBoard(board, canMove) {
         } catch (e) {}
       }
 
-      // Highlight check king
       if (ChessLib && state.phase === 'chess' && !state.chess.gameOver) {
         try {
-          const c = new ChessLib(state.chess.fen);
-          if (c.inCheck()) {
-            const side = c.turn() === 'w' ? 'b' : 'w';
-            // tìm vua của side trong check
+          const c2 = new ChessLib(state.chess.fen);
+          if (c2.inCheck()) {
+            const side = c2.turn() === 'w' ? 'b' : 'w';
             for (let rr = 0; rr < 8; rr++) for (let cc = 0; cc < 8; cc++) {
               const p = board[rr][cc];
               if (p && p.type === 'k' && ((p.color === 'white' && side === 'w') || (p.color === 'black' && side === 'b'))) {
@@ -693,16 +625,13 @@ function renderBoard(board, canMove) {
 
 function onCellClick(r, c, board, canMove) {
   if (!canMove) return;
-  // Bỏ qua nếu đang có skip
   if (state.chess.skipThisChessPhase) {
     alert('Bạn bị cấm đánh cờ trong lượt này (Skip)!');
     return;
   }
 
   const piece = board[r][c];
-  const chessTurn = effectiveChessTurn(); // 'white'|'black'
-
-  // Xác định màu của người chơi trong ván cờ hiện tại
+  const chessTurn = effectiveChessTurn();
   const mySide = myPlayer().color;
   const myEffectiveSide = state.chess.reversed
     ? (mySide === 'white' ? 'black' : 'white')
@@ -721,7 +650,6 @@ function onCellClick(r, c, board, canMove) {
     return;
   }
 
-  // Đã có selectedSquare
   if (selectedSquare.r === r && selectedSquare.c === c) {
     selectedSquare = null;
     render();
@@ -734,16 +662,15 @@ function onCellClick(r, c, board, canMove) {
     return;
   }
 
-  // Kiểm tra nước đi có hợp lệ không & có promotion không
   const from = squareName(selectedSquare.r, selectedSquare.c);
   const to = squareName(r, c);
 
   if (!ChessLib) { alert('Đang tải engine cờ...'); return; }
 
-  const c = new ChessLib(state.chess.fen);
+  const c2 = new ChessLib(state.chess.fen);
   let legalMoves;
   try {
-    legalMoves = c.moves({ verbose: true, square: from });
+    legalMoves = c2.moves({ verbose: true, square: from });
   } catch (e) {
     selectedSquare = null; render(); return;
   }
@@ -755,7 +682,6 @@ function onCellClick(r, c, board, canMove) {
     return;
   }
 
-  // Kiểm tra promotion
   const promoMove = matching.find(m => m.promotion);
   if (promoMove) {
     pendingPromotion = { from, to };
@@ -763,23 +689,18 @@ function onCellClick(r, c, board, canMove) {
     return;
   }
 
-  // Gửi nước đi
-  socket.emit('chessMove', {
-    roomId, username: me, from, to, promotion: 'q'
-  });
+  socket.emit('chessMove', { roomId, username: me, from, to, promotion: 'q' });
   selectedSquare = null;
 }
 
-// Promotion modal handlers
 document.querySelectorAll('#promoModal button').forEach(btn => {
   btn.onclick = () => {
     if (!pendingPromotion) return;
-    const promo = btn.dataset.p;
     socket.emit('chessMove', {
       roomId, username: me,
       from: pendingPromotion.from,
       to: pendingPromotion.to,
-      promotion: promo
+      promotion: btn.dataset.p
     });
     $('promoModal').classList.remove('active');
     pendingPromotion = null;
@@ -787,7 +708,6 @@ document.querySelectorAll('#promoModal button').forEach(btn => {
   };
 });
 
-// ==================== UNO BUTTONS ====================
 $('btnDraw').onclick = () => {
   if (!isMyTurn() || state.phase !== 'uno') return;
   socket.emit('drawCard', { roomId, username: me });
@@ -804,12 +724,8 @@ $('btnEndChess').onclick = () => {
   socket.emit('endChessTurn', { roomId, username: me });
 };
 
-// ==================== INIT ====================
-loadChessLib().then(() => {
-  console.log('✅ chess.js loaded');
-}).catch(e => {
-  console.error('❌ chess.js load failed:', e);
-});
+loadChessLib().then(() => console.log('✅ chess.js loaded'))
+              .catch(e => console.error('❌ chess.js load failed:', e));
 </script>
 </body>
 </html>
