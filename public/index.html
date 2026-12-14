@@ -276,20 +276,16 @@
 </head>
 <body>
 
-<!-- LOGIN -->
-<div id="loginScreen" class="screen active">
+<!-- START SCREEN (thay cho Login + Lobby) -->
+<div id="startScreen" class="screen active">
   <div class="auth-card">
     <h1>♟️ Cờ Vua Uno 🎴</h1>
     <p style="text-align:center; font-size:13px; opacity:.7;">
-      Cờ vua + Uno. Mỗi lượt: rút/đánh bài → đánh cờ. Lá chức năng tác động lên phần cờ!
+      Nhập tên của bạn để bắt đầu chơi cùng bạn bè!
     </p>
-    <input id="username" placeholder="Tên đăng nhập" autocomplete="off" />
-    <input id="password" type="password" placeholder="Mật khẩu" />
-    <div class="btn-row">
-      <button class="btn" id="btnRegister">Đăng ký</button>
-      <button class="btn" id="btnLogin">Đăng nhập</button>
-    </div>
-    <p id="loginMsg" class="msg"></p>
+    <input id="username" placeholder="Nhập tên của bạn (VD: Minh)" autocomplete="off" maxlength="20" />
+    <button class="btn" id="btnGoLobby">Tiếp tục ➡️</button>
+    <p id="startMsg" class="msg"></p>
   </div>
 </div>
 
@@ -305,8 +301,6 @@
     <p id="lobbyMsg" class="msg"></p>
   </div>
 </div>
-
-<!-- GAME -->
 <div id="gameScreen" class="screen">
   <div id="topBar">
     <span>🏠 Phòng: <b id="roomLabel"></b></span>
@@ -395,44 +389,24 @@ let oppHandCount = 0;
 
 const $ = id => document.getElementById(id);
 
-// ==================== AUTH ====================
-async function api(path, body) {
-  const res = await fetch(path, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
-  });
-  return res.json();
-}
-
-$('btnRegister').onclick = async () => {
-  const r = await api('/api/register', {
-    username: $('username').value.trim(),
-    password: $('password').value
-  });
-  $('loginMsg').className = 'msg ' + (r.ok ? 'ok' : 'err');
-  $('loginMsg').textContent = r.ok ? '✅ Đăng ký thành công! Hãy đăng nhập.' : '❌ ' + r.error;
-};
-
-$('btnLogin').onclick = async () => {
-  const u = $('username').value.trim();
-  const p = $('password').value;
-  const r = await api('/api/login', { username: u, password: p });
-  if (r.ok) {
-    me = u;
-    $('lobbyUser').textContent = me;
-    connectSocket();
-    showScreen('lobbyScreen');
-  } else {
-    $('loginMsg').className = 'msg err';
-    $('loginMsg').textContent = '❌ ' + r.error;
-  }
-};
-
+// ==================== START / LOBBY ====================
 function showScreen(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   $(id).classList.add('active');
 }
+
+$('btnGoLobby').onclick = () => {
+  const name = $('username').value.trim();
+  if (!name) {
+    $('startMsg').className = 'msg err';
+    $('startMsg').textContent = '❌ Vui lòng nhập tên!';
+    return;
+  }
+  me = name;
+  $('lobbyUser').textContent = me;
+  connectSocket();
+  showScreen('lobbyScreen');
+};
 
 // ==================== SOCKET ====================
 function connectSocket() {
